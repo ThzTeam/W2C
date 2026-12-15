@@ -1,6 +1,12 @@
-# W2C: Web to Code
+<p align="center">
+  <img src="assets/W2C.svg" alt="W2C (Web to Code)" width="380">
+</p>
 
-Build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
+<p align="center">
+  <img src="assets/Slogan.svg" alt="Connect the WEB with your favorite programming language" width="560">
+</p>
+
+**W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
 
 ```js
 const greeting = await w2c.call("greet", "Ana");
@@ -44,13 +50,20 @@ cargo build --release --manifest-path bridge/Cargo.toml
 
 Everything after `--` is the driver command. Useful flags: `--no-open` (print the URL instead of opening a browser) and `--port <n>` (default: a free port).
 
+## Supported languages
+
+Python is available today. The full list lives in [LANGUAGES.md](LANGUAGES.md), which is generated from each driver's `driver.json`. New drivers are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Layout
 
 ```
+assets/               Logo and slogan
 bridge/               Rust CLI: HTTP + WebSocket server, driver supervisor
 web/w2c.js            Browser client (embedded in the bridge, served at /w2c.js)
-drivers/python/       Python driver (w2c.py, installable with pip)
-examples/hello/       HTML + Python example
+drivers/<language>/   One folder per driver (code, README and driver.json)
+examples/             Working examples (hello: HTML + Python)
+scripts/              Maintenance scripts (gen_languages.py)
+LANGUAGES.md          Supported languages (generated, do not edit by hand)
 ```
 
 ## JavaScript API

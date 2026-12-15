@@ -19,8 +19,8 @@ W2C is only as useful as the languages it can talk to. Python is the first drive
 A driver lives in its own folder:
 
 ```
-drivers/<language>/        the driver library (and a README with usage)
-examples/<language>-hello/ a small working example using it
+drivers/<language>/   the driver library, a README with usage and a driver.json
+examples/<name>/      a small working example (HTML in a web/ folder + driver code)
 ```
 
 A driver is any program or library that speaks the protocol documented in the README ("Writing a driver in another language"). Before opening a pull request, make sure that it:
@@ -33,7 +33,31 @@ A driver is any program or library that speaks the protocol documented in the RE
 - offers an idiomatic way to expose functions (for example a decorator in Python, a registration call in C or Go);
 - reports exceptions or errors back to the page instead of crashing;
 - depends on as little as possible (the standard library when the language allows it);
-- includes an example under `examples/` that runs with `w2c run`, plus short instructions in the driver's own README.
+- includes an example under `examples/` that runs with `w2c run`, plus short instructions in the driver's own README;
+- is registered with a `driver.json`, so it shows up in [LANGUAGES.md](LANGUAGES.md) (see below).
+
+### Register the driver
+
+Add a `driver.json` next to your code:
+
+```json
+{
+  "name": "Go",
+  "status": "experimental",
+  "requires": "Go 1.22+",
+  "description": "One or two sentences about the driver.",
+  "example": "examples/go-hello",
+  "command": "go run ./examples/go-hello"
+}
+```
+
+`status` is `experimental`, `beta` or `stable`. `example` is a folder that contains a `web/` directory, and `command` is what runs the driver (it goes after `--` in `w2c run`). Then regenerate the list and commit the result:
+
+```sh
+python3 scripts/gen_languages.py
+```
+
+Do not edit `LANGUAGES.md` by hand. `python3 scripts/gen_languages.py --check` exits with an error when the file is out of date.
 
 If you think the protocol needs to change to support your language, open an issue first so we can discuss it before the change spreads to every driver.
 
@@ -92,7 +116,7 @@ Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
 - [ ] It builds, and `cargo fmt` / `cargo clippy` are clean.
 - [ ] I ran an example end to end.
 - [ ] I updated the docs (README, driver README) if needed.
-- [ ] For a new driver: it follows every point in "What we need most".
+- [ ] For a new driver: it follows every point in "What we need most", and I ran `python3 scripts/gen_languages.py`.
 
 ## Security issues
 
