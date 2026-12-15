@@ -6,6 +6,8 @@
   <img src="assets/Slogan.svg" alt="Connect the WEB with your favorite programming language" width="560">
 </p>
 
+[![CI](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml/badge.svg)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml)
+
 **W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
 
 ```js

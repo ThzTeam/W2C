@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  check:
+    name: Check Docs & Build Bridge
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify LANGUAGES.md is up to date
+        run: python3 scripts/gen_languages.py --check
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build and test bridge
+        run: |
+          cargo build --manifest-path bridge/Cargo.toml
+          cargo test --manifest-path bridge/Cargo.toml
+
