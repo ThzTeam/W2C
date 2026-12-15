@@ -8,6 +8,8 @@
 
 [![CI (main)](https://img.shields.io/github/actions/workflow/status/ThzTeam/W2C/ci.yml?branch=main&label=CI%20%28main%29)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml?query=branch%3Amain)
 [![CI (dev)](https://img.shields.io/github/actions/workflow/status/ThzTeam/W2C/ci.yml?branch=dev&label=CI%20%28dev%29)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml?query=branch%3Adev)
+[![Release](https://img.shields.io/github/v/release/ThzTeam/W2C?include_prereleases&label=release)](https://github.com/ThzTeam/W2C/releases)
+[![License](https://img.shields.io/github/license/ThzTeam/W2C)](https://github.com/ThzTeam/W2C/blob/main/LICENSE)
 
 **W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
 
