@@ -1,0 +1,27 @@
+[package]
+name = "w2c"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "W2C (Web to Code): connect any web UI to native code, without Electron"
+license = "MIT"
+
+[[bin]]
+name = "w2c"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4", features = ["derive"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+getrandom = "0.3"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "process", "io-util", "signal", "sync"] }
+tower-http = { version = "0.6", features = ["fs"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

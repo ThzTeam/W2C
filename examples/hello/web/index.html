@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>W2C · Hello</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f6f8;
+      --fg: #1b1b1f;
+      --muted: #6b6b76;
+      --card: #ffffff;
+      --line: #e1e1e8;
+      --accent: #4f46e5;
+      --ok: #16a34a;
+      --bad: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121214;
+        --fg: #ececf1;
+        --muted: #9a9aa6;
+        --card: #1b1b1f;
+        --line: #2c2c33;
+        --accent: #818cf8;
+        --ok: #4ade80;
+        --bad: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    main { max-width: 34rem; margin: 0 auto; display: grid; gap: 1rem; }
+    header { display: flex; align-items: center; justify-content: space-between; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1rem; }
+    .pill { font-size: .8rem; padding: .15rem .6rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+    .pill.on { color: var(--ok); border-color: var(--ok); }
+    .pill.off { color: var(--bad); border-color: var(--bad); }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; }
+    form { display: flex; gap: .5rem; flex-wrap: wrap; }
+    input { flex: 1 1 6rem; min-width: 0; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); color: var(--fg); font: inherit; }
+    button { padding: .5rem .9rem; border: 0; border-radius: .5rem; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    output { display: block; margin-top: .6rem; min-height: 1.5rem; color: var(--muted); overflow-wrap: anywhere; }
+    output.error { color: var(--bad); }
+    .clock { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>W2C · Hello</h1>
+      <span id="status" class="pill">connecting…</span>
+    </header>
+
+    <section>
+      <h2>Greet <small>(sync function)</small></h2>
+      <form id="greet-form">
+        <input id="name" value="world" aria-label="Name">
+        <button>Call greet()</button>
+      </form>
+      <output id="greet-out"></output>
+    </section>
+
+    <section>
+      <h2>Add <small>(two arguments)</small></h2>
+      <form id="add-form">
+        <input id="a" type="number" value="2" aria-label="First number">
+        <input id="b" type="number" value="40" aria-label="Second number">
+        <button>add()</button>
+        <button type="button" id="divide">divide()</button>
+      </form>
+      <output id="math-out"></output>
+    </section>
+
+    <section>
+      <h2>System info <small>(async function)</small></h2>
+      <button id="info-btn">Call system_info()</button>
+      <output id="info-out"></output>
+    </section>
+
+    <section>
+      <h2>Live clock <small>(event pushed by Python)</small></h2>
+      <div class="clock" id="clock">--:--:--</div>
+    </section>
+  </main>
+
+  <script src="/w2c.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function show(el, value, isError = false) {
+      el.textContent = typeof value === "string" ? value : JSON.stringify(value);
+      el.classList.toggle("error", isError);
+    }
+
+    async function guarded(output, fn) {
+      try {
+        show(output, await fn());
+      } catch (err) {
+        show(output, `${err.type}: ${err.message}`, true);
+      }
+    }
+
+    w2c.ready.then((methods) => {
+      $("status").textContent = "connected";
+      $("status").className = "pill on";
+      console.log("exposed methods:", methods);
+    });
+    w2c.on("w2c:close", () => {
+      $("status").textContent = "disconnected";
+      $("status").className = "pill off";
+    });
+
+    $("greet-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded($("greet-out"), () => w2c.call("greet", $("name").value));
+    });
+
+    $("add-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded($("math-out"), () => w2c.call("add", Number($("a").value), Number($("b").value)));
+    });
+
+    $("divide").addEventListener("click", () => {
+      guarded($("math-out"), () => w2c.api.divide(Number($("a").value), Number($("b").value)));
+    });
+
+    $("info-btn").addEventListener("click", () => {
+      guarded($("info-out"), () => w2c.call("system_info"));
+    });
+
+    w2c.on("tick", ({ time }) => {
+      $("clock").textContent = time;
+    });
+  </script>
+</body>
+</html>

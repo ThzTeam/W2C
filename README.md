@@ -1,0 +1,115 @@
+# W2C: Web to Code
+
+Build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
+
+```js
+const greeting = await w2c.call("greet", "Ana");
+w2c.on("tick", (data) => console.log(data));
+```
+
+```python
+import w2c
+
+@w2c.expose
+def greet(name):
+    return f"Hello, {name}!"
+
+w2c.run()
+```
+
+> Status: **v0.1.0**, early and experimental. The protocol may still change.
+
+## How it works
+
+```
+ web page            bridge (Rust)                 driver
+┌──────────┐  WS   ┌───────────────┐  stdin/stdout  ┌──────────────┐
+│ w2c.js   │◄─────►│ w2c run       │◄──────────────►│ python main.py│
+└──────────┘ token └───────────────┘  JSON lines    └──────────────┘
+```
+
+`w2c run` serves your web directory on `127.0.0.1`, starts the driver process and opens your browser. Messages from the page travel over a token-protected WebSocket and are relayed to the driver as one JSON object per line. Results and events travel back the same way.
+
+## Quick start
+
+Requirements: Rust 1.75+ (`cargo`) and Python 3.8+.
+
+```sh
+cargo build --release --manifest-path bridge/Cargo.toml
+
+./bridge/target/release/w2c run \
+  --web examples/hello/web \
+  -- python3 examples/hello/main.py
+```
+
+Everything after `--` is the driver command. Useful flags: `--no-open` (print the URL instead of opening a browser) and `--port <n>` (default: a free port).
+
+## Layout
+
+```
+bridge/               Rust CLI: HTTP + WebSocket server, driver supervisor
+web/w2c.js            Browser client (embedded in the bridge, served at /w2c.js)
+drivers/python/       Python driver (w2c.py, installable with pip)
+examples/hello/       HTML + Python example
+```
+
+## JavaScript API
+
+| Call | Description |
+| --- | --- |
+| `w2c.call(name, ...args)` | Calls an exposed function. Resolves with its return value. |
+| `w2c.api.name(...args)` | Same thing, as sugar: `await w2c.api.greet("Ana")`. |
+| `w2c.on(event, fn)` | Listens to an event pushed by the driver. Returns an unsubscribe function. |
+| `w2c.ready` | Promise that resolves with the list of exposed method names. |
+| `w2c.on("w2c:close", fn)` | Fires when the bridge connection drops. |
+
+Errors raised by native code reject the promise with a `W2CError` that has `.type` (for example `"ZeroDivisionError"`) and `.message`.
+
+## Python API
+
+```python
+@w2c.expose                 # exposed as "greet"
+@w2c.expose("other_name")   # exposed under a custom name
+async def ...               # async functions work too
+
+w2c.emit("event", data)     # push an event to every page (any thread)
+w2c.run()                   # blocks; serves calls until the bridge exits
+```
+
+Return values must be JSON serializable (dataclasses, sets, dates and paths are converted for you). Calls run on a thread pool, so slow functions do not block each other. `print()` goes to stderr.
+
+## Writing a driver in another language
+
+A driver is any program that speaks newline-delimited JSON on stdin/stdout:
+
+| Direction | Message |
+| --- | --- |
+| driver → bridge, first | `{"type":"ready","protocol":1,"methods":["greet"]}` |
+| bridge → driver | `{"id":7,"method":"greet","params":["Ana"]}` |
+| driver → bridge | `{"id":7,"result":"Hello, Ana!"}` |
+| driver → bridge | `{"id":7,"error":{"type":"ValueError","message":"..."}}` |
+| driver → bridge | `{"type":"event","event":"tick","data":{...}}` |
+
+Rules: stdout carries protocol messages only (log to stderr), and the driver must exit when stdin closes.
+
+## Security model
+
+The bridge listens on `127.0.0.1` only. Each run generates a random 256-bit token that is passed to the page in the URL (the client strips it from the address bar right away). The WebSocket needs that token, the `Host` header must match the bridge's own address (this blocks DNS rebinding), and browser `Origin` headers from other sites are rejected. Only functions announced by the driver can be called.
+
+This protects against other websites. It does not protect against other users on the same machine reading the process list, since the token is on the browser's command line.
+
+## Ideas for next versions
+
+- Page → driver events and streaming results
+- Auto-reconnect in `w2c.js`
+- Embedding the web assets into a single binary
+- Native window using the system webview instead of a browser tab
+- More drivers (C, Rust, Node)
+
+## Contributing
+
+Pull requests go to the `dev` branch, and new drivers are especially welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Thz Team

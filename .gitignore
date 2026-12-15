@@ -1,0 +1,56 @@
+# ---- Rust (bridge and future Rust drivers) ----
+# Cargo.lock stays tracked: the bridge is a binary.
+target/
+
+# ---- Python (drivers/python, examples) ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Node.js (future drivers or tooling) ----
+node_modules/
+npm-debug.log*
+
+# ---- C / C++ / Go build output (future drivers) ----
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+*.test
+*.out
+
+# ---- Generic build and packaging output ----
+build/
+dist/
+out/
+*.zip
+*.tar.gz
+
+# ---- Secrets and local config ----
+.env
+.env.*
+!.env.example
+
+# ---- Logs and temp files ----
+*.log
+*.tmp
+*.swp
+*~
+
+# ---- Editors and IDEs ----
+.vscode/
+.idea/
+*.iml
+
+# ---- OS files ----
+.DS_Store
+Thumbs.db
