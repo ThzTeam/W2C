@@ -6,7 +6,7 @@
   <img src="assets/Slogan.svg" alt="Connect the WEB with your favorite programming language" width="560">
 </p>
 
-[![CI (main)](https://img.shields.io/github/actions/workflow/status/ThzTeam/W2C/ci.yml?branch=dev&label=CI%20%28dev%29)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml?query=branch%3Amain)
+[![CI (main)](https://img.shields.io/github/actions/workflow/status/ThzTeam/W2C/ci.yml?branch=main&label=CI%20%28main%29)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml?query=branch%3Amain)
 [![CI (dev)](https://img.shields.io/github/actions/workflow/status/ThzTeam/W2C/ci.yml?branch=dev&label=CI%20%28dev%29)](https://github.com/ThzTeam/W2C/actions/workflows/ci.yml?query=branch%3Adev)
 
 **W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
