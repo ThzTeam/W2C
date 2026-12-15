@@ -1,0 +1,8 @@
+{
+  "name": "Python",
+  "status": "experimental",
+  "requires": "Python 3.8+",
+  "description": "Reference driver. Standard library only; exposes sync and async functions with a decorator and can push events to the page.",
+  "example": "examples/hello",
+  "command": "python3 examples/hello/main.py"
+}
