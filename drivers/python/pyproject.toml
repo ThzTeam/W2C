@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "w2c-python"
-version = "0.1.0"
+version = "0.2.0"
 description = "W2C (Web to Code) driver for Python"
 requires-python = ">=3.8"
 license = { text = "MIT" }
