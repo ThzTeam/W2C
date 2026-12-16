@@ -1,5 +1,5 @@
 /*!
- * w2c.js - browser client for W2C (Web to Code), v0.1.0
+ * w2c.js - browser client for W2C (Web to Code)
  *
  * Load it from the bridge (it is embedded there) or copy it into your project:
  *

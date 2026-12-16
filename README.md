@@ -28,7 +28,7 @@ def greet(name):
 w2c.run()
 ```
 
-> Status: **v0.1.0**, early and experimental. The protocol may still change.
+> Status: early and experimental. The protocol may still change.
 
 ## How it works
 
