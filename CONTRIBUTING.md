@@ -135,15 +135,38 @@ Binaries for Linux, macOS, Windows and FreeBSD are built and published by GitHub
 
    Then add a `## v0.3.0` section to [CHANGELOG.md](CHANGELOG.md), in the same style as the previous ones. Its text becomes the release notes.
 2. Check it: `python3 scripts/release.py check-version` and `python3 scripts/release.py notes v0.3.0`.
-3. Optional dry run: in the repository's **Actions** tab, run the **Release** workflow by hand on `dev`. It builds every binary and keeps them as artifacts for 7 days, without publishing anything.
-4. Merge `dev` into `main`, then tag and push:
+3. Optional dry run: in the repository's **Actions** tab, run the **Release** workflow by hand on `dev` (use **Run workflow**). It builds every binary and keeps them as artifacts for 7 days, without publishing anything.
+4. Open a pull request from `dev` to `main` and merge it with **Create a merge commit**. `main` is protected, so pushing to it directly is rejected. Do not squash or rebase: the release tag must point to a commit that stays in the history of `main`.
 
    ```sh
-   git switch main && git merge dev && git push origin main
-   git tag -a v0.3.0 -m "W2C v0.3.0" && git push origin v0.3.0
+   gh pr create --base main --head dev --title "Release v0.3.0" --body "See CHANGELOG.md"
+   gh pr merge --merge
    ```
 
-The workflow refuses to publish if the tag does not match the version in the files, or if the changelog has no section for it. A version with a suffix (for example `0.3.0-rc.1`) is published as a pre-release.
+   (The same can be done on the repository's Pull requests page.)
+5. Tag the merge commit on `main` and push the tag. This starts the release:
+
+   ```sh
+   git switch main && git pull origin main
+   git tag -a v0.3.0 -m "W2C v0.3.0"
+   git push origin v0.3.0
+   ```
+6. Bring `dev` back in line with `main`:
+
+   ```sh
+   git switch dev && git merge --ff-only main && git push origin dev
+   ```
+
+The workflow refuses to publish if the tag does not match the version in the files, or if the changelog has no section for it. A version with a suffix (for example `0.3.0-rc.1`) is published as a pre-release. The release is only created when every build succeeds, so a failure leaves nothing half published.
+
+If a build fails, fix the problem on `dev`, merge it to `main` through a pull request, delete the tag and create it again:
+
+```sh
+git tag -d v0.3.0
+git push origin :refs/tags/v0.3.0
+```
+
+Changes that do not touch the released files (for example this guide) do not need a new release: only pushing a tag publishes one.
 
 ## Security issues
 
