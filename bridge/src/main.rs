@@ -2,23 +2,19 @@
 //!
 //! Serves a web UI on 127.0.0.1, starts a driver process (Python, C, Rust, ...)
 //! and relays JSON messages between the page (WebSocket) and the driver
-//! (stdin/stdout).
+//! (stdin/stdout). The UI opens in the browser, or in a native window when
+//! built with `--features webview`.
 
 mod hub;
 mod server;
+mod session;
+#[cfg(feature = "webview")]
+mod window;
 
-use std::{path::PathBuf, process::Stdio, sync::Arc};
+use std::{path::PathBuf, process::Stdio};
 
 use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    net::TcpListener,
-    process::Command,
-    sync::mpsc,
-};
-
-use crate::{hub::Hub, server::App};
 
 #[derive(Parser)]
 #[command(
@@ -51,114 +47,76 @@ struct RunArgs {
     #[arg(long)]
     no_open: bool,
 
+    /// Open a native window instead of a browser tab (needs `--features webview`)
+    #[arg(long, conflicts_with = "no_open")]
+    window: bool,
+
+    /// Window title
+    #[arg(long, default_value = "W2C", requires = "window")]
+    title: String,
+
+    /// Window width in pixels
+    #[arg(long, default_value_t = 1000, requires = "window")]
+    width: u32,
+
+    /// Window height in pixels
+    #[arg(long, default_value_t = 700, requires = "window")]
+    height: u32,
+
     /// Driver command, after `--` (for example: -- python3 main.py)
     #[arg(required = true, last = true, num_args = 1.., value_name = "COMMAND")]
     command: Vec<String>,
 }
 
-#[tokio::main]
-async fn main() {
+fn main() {
     let cli = Cli::parse();
-    let code = match cli.command {
-        Cmd::Run(args) => match run(args).await {
-            Ok(code) => code,
-            Err(err) => {
-                eprintln!("w2c: error: {err:#}");
-                1
-            }
-        },
+    let result = match cli.command {
+        Cmd::Run(args) => run(args),
     };
+    let code = result.unwrap_or_else(|err| {
+        eprintln!("w2c: error: {err:#}");
+        1
+    });
     std::process::exit(code);
 }
 
-async fn run(args: RunArgs) -> Result<i32> {
+fn run(args: RunArgs) -> Result<i32> {
     if !args.web.is_dir() {
         bail!("web directory not found: {}", args.web.display());
     }
+    if args.window && !cfg!(feature = "webview") {
+        bail!(
+            "this build of w2c has no native window support; \
+             rebuild with `cargo build --release --features webview`"
+        );
+    }
 
-    let listener = TcpListener::bind(("127.0.0.1", args.port))
-        .await
-        .context("failed to bind 127.0.0.1")?;
-    let port = listener.local_addr()?.port();
-    let token = new_token()?;
+    // The runtime is built by hand (not with #[tokio::main]) because the native
+    // window must own the main thread.
+    let runtime = tokio::runtime::Runtime::new().context("failed to start the async runtime")?;
+    let session = runtime.block_on(session::start(args.web.clone(), args.port, &args.command))?;
+    eprintln!("w2c: serving {} at {}", args.web.display(), session.url);
 
-    let mut child = Command::new(&args.command[0])
-        .args(&args.command[1..])
-        .env("W2C", "1")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .kill_on_drop(true)
-        .spawn()
-        .with_context(|| format!("failed to start driver `{}`", args.command[0]))?;
-    let mut driver_in = child.stdin.take().context("driver stdin unavailable")?;
-    let driver_out = child.stdout.take().context("driver stdout unavailable")?;
+    #[cfg(feature = "webview")]
+    if args.window {
+        return window::run(
+            &runtime,
+            session,
+            window::WindowOptions {
+                title: args.title,
+                width: args.width,
+                height: args.height,
+            },
+        );
+    }
 
-    let (to_driver, mut outgoing) = mpsc::unbounded_channel::<String>();
-    let hub = Arc::new(Hub::new(to_driver));
-
-    // hub -> driver stdin
-    tokio::spawn(async move {
-        while let Some(line) = outgoing.recv().await {
-            let written = async {
-                driver_in.write_all(line.as_bytes()).await?;
-                driver_in.write_all(b"\n").await?;
-                driver_in.flush().await
-            }
-            .await;
-            if written.is_err() {
-                break;
-            }
-        }
-    });
-
-    // driver stdout -> hub
-    let reader_hub = Arc::clone(&hub);
-    tokio::spawn(async move {
-        let mut lines = BufReader::new(driver_out).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            reader_hub.handle_driver_line(&line);
-        }
-    });
-
-    let app = Arc::new(App {
-        hub,
-        token: token.clone(),
-        allowed_hosts: vec![format!("127.0.0.1:{port}"), format!("localhost:{port}")],
-    });
-    let router = server::router(app, args.web.clone());
-
-    let url = format!("http://127.0.0.1:{port}/?w2c_token={token}");
-    eprintln!("w2c: serving {} at {url}", args.web.display());
     if !args.no_open {
-        open_browser(&url);
+        open_browser(&session.url);
     }
-
-    tokio::select! {
-        status = child.wait() => {
-            let status = status?;
-            eprintln!("w2c: driver exited ({status})");
-            Ok(status.code().unwrap_or(1))
-        }
-        served = axum::serve(listener, router) => {
-            served?;
-            Ok(0)
-        }
-        _ = tokio::signal::ctrl_c() => {
-            eprintln!("w2c: shutting down");
-            Ok(0)
-        }
-    }
+    runtime.block_on(session.wait(std::future::pending()))
 }
 
-/// 256 random bits from the OS, hex encoded.
-fn new_token() -> Result<String> {
-    let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes)
-        .map_err(|e| anyhow::anyhow!("failed to read OS randomness: {e}"))?;
-    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
-}
-
+/// Opens `url` with the system's default browser.
 fn open_browser(url: &str) {
     let mut cmd = if cfg!(target_os = "macos") {
         std::process::Command::new("open")

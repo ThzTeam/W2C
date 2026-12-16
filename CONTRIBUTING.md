@@ -78,7 +78,7 @@ cargo build --manifest-path bridge/Cargo.toml
   -- python3 examples/hello/main.py
 ```
 
-Requirements: Rust 1.75+ and Python 3.8+ (for the Python driver and example).
+Requirements: Rust 1.92+ and Python 3.8+ (for the Python driver and example). To work on the native window, also install the WebKitGTK development packages (see "Native window" in the README) and build with `--features webview`.
 
 Before you push, run:
 

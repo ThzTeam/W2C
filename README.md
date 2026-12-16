@@ -43,7 +43,7 @@ w2c.run()
 
 ## Quick start
 
-Requirements: Rust 1.75+ (`cargo`) and Python 3.8+.
+Requirements: Rust 1.92+ (`cargo`, install it with [rustup](https://rustup.rs)) and Python 3.8+.
 
 ```sh
 cargo build --release --manifest-path bridge/Cargo.toml
@@ -53,7 +53,29 @@ cargo build --release --manifest-path bridge/Cargo.toml
   -- python3 examples/hello/main.py
 ```
 
-Everything after `--` is the driver command. Useful flags: `--no-open` (print the URL instead of opening a browser) and `--port <n>` (default: a free port).
+Everything after `--` is the driver command. Useful flags: `--no-open` (print the URL instead of opening a browser), `--port <n>` (default: a free port) and `--window` (native window, see below).
+
+## Native window
+
+By default `w2c run` opens your page in a browser tab. Build with the `webview` feature to get a real application window instead, with no address bar and no browser tabs:
+
+```sh
+# Debian/Ubuntu, one time (Debian 12+ or Ubuntu 22.04+):
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev pkg-config build-essential
+
+cargo build --release --manifest-path bridge/Cargo.toml --features webview
+
+./bridge/target/release/w2c run --window --title "Hello" \
+  --web examples/hello/web \
+  -- python3 examples/hello/main.py
+```
+
+Window flags: `--title <text>` (default `W2C`), `--width <px>` (default 1000) and `--height <px>` (default 700).
+
+- Closing the window stops the driver, and the window closes by itself if the driver exits.
+- Links to other sites open in your default browser, not inside the window.
+- On Linux it uses WebKitGTK. At runtime users only need the `libwebkit2gtk-4.1-0` package, not the `-dev` ones. The macOS (WKWebView) and Windows (WebView2) backends come with the same crates but have not been tested in W2C yet.
+- Without the feature, `--window` fails with a message telling you how to rebuild.
 
 ## Supported languages
 
@@ -114,7 +136,7 @@ Rules: stdout carries protocol messages only (log to stderr), and the driver mus
 
 The bridge listens on `127.0.0.1` only. Each run generates a random 256-bit token that is passed to the page in the URL (the client strips it from the address bar right away). The WebSocket needs that token, the `Host` header must match the bridge's own address (this blocks DNS rebinding), and browser `Origin` headers from other sites are rejected. Only functions announced by the driver can be called.
 
-This protects against other websites. It does not protect against other users on the same machine reading the process list, since the token is on the browser's command line.
+This protects against other websites. It does not protect against other users on the same machine reading the process list, since the token is on the browser's command line. In `--window` mode there is no such leak: the address is handed to the webview inside the process.
 
 ## Ideas for next versions
 
