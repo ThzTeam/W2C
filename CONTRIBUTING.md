@@ -84,10 +84,14 @@ Before you push, run:
 
 ```sh
 cargo fmt --manifest-path bridge/Cargo.toml
-cargo clippy --manifest-path bridge/Cargo.toml --all-targets
+cargo clippy --manifest-path bridge/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path bridge/Cargo.toml
+python3 scripts/gen_languages.py --check
+python3 -m unittest discover -s scripts -p "test_*.py"
+tests/e2e.sh        # needs Node.js 22+; uses the debug build of the bridge
 ```
 
-and check that the example still works in a browser.
+and check that the example still works in a browser. The same checks run in CI on every push and pull request.
 
 ## Code style
 
@@ -117,6 +121,29 @@ Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
 - [ ] I ran an example end to end.
 - [ ] I updated the docs (README, driver README) if needed.
 - [ ] For a new driver: it follows every point in "What we need most", and I ran `python3 scripts/gen_languages.py`.
+
+## Releasing (maintainers)
+
+Binaries for Linux, macOS, Windows and FreeBSD are built and published by GitHub Actions when a version tag is pushed.
+
+1. On `dev`, set the new version everywhere and add its notes to the changelog:
+
+   ```sh
+   python3 scripts/release.py bump 0.3.0
+   cargo build --manifest-path bridge/Cargo.toml   # refreshes bridge/Cargo.lock
+   ```
+
+   Then add a `## v0.3.0` section to [CHANGELOG.md](CHANGELOG.md), in the same style as the previous ones. Its text becomes the release notes.
+2. Check it: `python3 scripts/release.py check-version` and `python3 scripts/release.py notes v0.3.0`.
+3. Optional dry run: in the repository's **Actions** tab, run the **Release** workflow by hand on `dev`. It builds every binary and keeps them as artifacts for 7 days, without publishing anything.
+4. Merge `dev` into `main`, then tag and push:
+
+   ```sh
+   git switch main && git merge dev && git push origin main
+   git tag -a v0.3.0 -m "W2C v0.3.0" && git push origin v0.3.0
+   ```
+
+The workflow refuses to publish if the tag does not match the version in the files, or if the changelog has no section for it. A version with a suffix (for example `0.3.0-rc.1`) is published as a pre-release.
 
 ## Security issues
 

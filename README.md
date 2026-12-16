@@ -41,9 +41,27 @@ w2c.run()
 
 `w2c run` serves your web directory on `127.0.0.1`, starts the driver process and opens your browser. Messages from the page travel over a token-protected WebSocket and are relayed to the driver as one JSON object per line. Results and events travel back the same way.
 
+## Install
+
+Download the archive for your system from the [Releases](https://github.com/ThzTeam/W2C/releases) page, extract it and put `w2c` somewhere in your `PATH`.
+
+| System | File | Native window |
+| --- | --- | --- |
+| Linux x86_64 or aarch64, any distribution | `w2c-vX.Y.Z-<arch>-linux-static.tar.gz` | no (browser tab) |
+| Linux x86_64 or aarch64 | `w2c-vX.Y.Z-<arch>-linux-window.tar.gz` | yes, needs `libwebkit2gtk-4.1-0` |
+| macOS, Intel (`x86_64`) or Apple Silicon (`aarch64`) | `w2c-vX.Y.Z-<arch>-macos.tar.gz` | yes |
+| Windows 10/11, x86_64 | `w2c-vX.Y.Z-x86_64-windows.zip` | yes (WebView2) |
+| FreeBSD x86_64 | `w2c-vX.Y.Z-x86_64-freebsd.tar.gz` | no (browser tab) |
+
+Check the download with `sha256sum -c SHA256SUMS --ignore-missing` (the file is on the same page).
+
+- **macOS:** the binaries are not signed yet. If Gatekeeper blocks it, run `xattr -d com.apple.quarantine ./w2c` once.
+- **Windows:** SmartScreen may warn about an unsigned program; choose "More info" and then "Run anyway".
+- **Other systems** (OpenBSD, NetBSD, ...): build from source, as below.
+
 ## Quick start
 
-Requirements: Rust 1.92+ (`cargo`, install it with [rustup](https://rustup.rs)) and Python 3.8+.
+With a downloaded binary, use `w2c` instead of `./bridge/target/release/w2c` in the commands below. The Python example needs Python 3.8+. To build from source you also need Rust 1.92+ (`cargo`, install it with [rustup](https://rustup.rs)).
 
 ```sh
 cargo build --release --manifest-path bridge/Cargo.toml
@@ -89,8 +107,11 @@ bridge/               Rust CLI: HTTP + WebSocket server, driver supervisor
 web/w2c.js            Browser client (embedded in the bridge, served at /w2c.js)
 drivers/<language>/   One folder per driver (code, README and driver.json)
 examples/             Working examples (hello: HTML + Python)
-scripts/              Maintenance scripts (gen_languages.py)
+scripts/              Maintenance scripts (gen_languages.py, release.py)
+tests/                End-to-end test (tests/e2e.sh)
+.github/              CI, release workflows and Dependabot
 LANGUAGES.md          Supported languages (generated, do not edit by hand)
+CHANGELOG.md          What changed in each version
 ```
 
 ## JavaScript API
@@ -143,7 +164,6 @@ This protects against other websites. It does not protect against other users on
 - Page → driver events and streaming results
 - Auto-reconnect in `w2c.js`
 - Embedding the web assets into a single binary
-- Native window using the system webview instead of a browser tab
 - More drivers (C, Rust, Node)
 
 ## Contributing
