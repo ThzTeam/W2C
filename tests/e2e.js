@@ -1,0 +1,77 @@
+// End-to-end check: the real web/w2c.js talking to the real bridge and the
+// Python example driver. Needs Node.js 22+ (global WebSocket).
+//
+//   node tests/e2e.js <file with the bridge's stderr>
+//
+// tests/e2e.sh starts the bridge and runs this for you.
+
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const log = fs.readFileSync(process.argv[2], "utf8");
+const found = log.match(/http:\/\/\S+/);
+assert.ok(found, "the bridge did not print its URL");
+const url = new URL(found[0]);
+
+// Minimal browser globals, so w2c.js behaves as it would inside a page.
+const store = {};
+globalThis.location = { href: url.href, protocol: url.protocol, host: url.host };
+globalThis.sessionStorage = {
+  getItem: (key) => (key in store ? store[key] : null),
+  setItem: (key, value) => {
+    store[key] = value;
+  },
+};
+globalThis.history = {
+  replaceState: (_state, _title, cleaned) => {
+    globalThis.cleanedUrl = cleaned;
+  },
+};
+
+const w2c = require(path.join(__dirname, "..", "web", "w2c.js"));
+
+async function main() {
+  const methods = await w2c.ready;
+  assert.deepStrictEqual(methods, ["add", "divide", "greet", "system_info"]);
+  assert.strictEqual(globalThis.cleanedUrl, "/", "the token must be removed from the address bar");
+
+  assert.match(await w2c.call("greet", "Ana"), /^Hello, Ana!/);
+  assert.strictEqual(await w2c.call("add", 2, 40), 42);
+  assert.strictEqual(await w2c.api.add(0.5, 0.25), 0.75);
+
+  const info = await w2c.call("system_info"); // async function on the Python side
+  assert.ok(info.python);
+
+  // An exception in Python becomes a rejected promise with its type and message.
+  await assert.rejects(
+    () => w2c.call("divide", 1, 0),
+    (err) => err.name === "W2CError" && err.type === "ZeroDivisionError"
+  );
+
+  // Methods the driver did not expose are refused by the bridge itself.
+  await assert.rejects(() => w2c.call("nope"), (err) => err.type === "MethodNotFound");
+
+  // Wrong arguments reach Python and come back as a TypeError.
+  await assert.rejects(() => w2c.call("add", 1), (err) => err.type === "TypeError");
+
+  // Concurrent calls keep their own results.
+  const sums = await Promise.all([1, 2, 3, 4, 5].map((n) => w2c.call("add", n, n)));
+  assert.deepStrictEqual(sums, [2, 4, 6, 8, 10]);
+
+  // Events pushed by Python.
+  const tick = await new Promise((resolve) => w2c.on("tick", resolve));
+  assert.match(tick.time, /^\d\d:\d\d:\d\d$/);
+
+  console.log("e2e: all checks passed");
+}
+
+main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error("e2e: FAILED:", err);
+    process.exit(1);
+  }
+);
