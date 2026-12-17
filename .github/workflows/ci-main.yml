@@ -1,0 +1,24 @@
+name: CI (main)
+
+# Runs the shared checks (ci-checks.yml) for pushes to main and for pull
+# requests that target it. Kept as its own workflow so the README badge reads
+# "CI (main)".
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push cancels the older run of the same branch or pull request.
+concurrency:
+  group: ci-main-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci-checks.yml

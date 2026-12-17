@@ -1,15 +1,11 @@
-name: CI
+name: CI checks
+
+# The checks themselves. They are not started by this file: ci-main.yml and
+# ci-dev.yml call it. Two callers exist only so that each branch gets its own
+# status badge with the right label, "CI (main)" and "CI (dev)".
 
 on:
-  push:
-    branches: [main, dev]
-  pull_request:
-    branches: [main, dev]
-
-# A new push cancels the older run of the same branch or pull request.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 permissions:
   contents: read

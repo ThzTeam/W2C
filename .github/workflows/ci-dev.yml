@@ -1,0 +1,24 @@
+name: CI (dev)
+
+# Runs the shared checks (ci-checks.yml) for pushes to dev and for pull
+# requests that target it. Kept as its own workflow so the README badge reads
+# "CI (dev)".
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+# A new push cancels the older run of the same branch or pull request.
+concurrency:
+  group: ci-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci-checks.yml
