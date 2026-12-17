@@ -11,7 +11,7 @@
 [![Release](https://img.shields.io/github/v/release/ThzTeam/W2C?include_prereleases&label=release)](https://github.com/ThzTeam/W2C/releases)
 [![License](https://img.shields.io/github/license/ThzTeam/W2C)](https://github.com/ThzTeam/W2C/blob/main/LICENSE)
 
-**W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python today; C, Rust and others via drivers) with a single `await`. No Electron, no bundled browser.
+**W2C (Web to Code)** lets you build your UI with plain HTML/CSS/JS and call native code (Python and Rust today; C, Go and others via drivers) with a single `await`. No Electron, no bundled browser.
 
 ```js
 const greeting = await w2c.call("greet", "Ana");
@@ -97,7 +97,7 @@ Window flags: `--title <text>` (default `W2C`), `--width <px>` (default 1000) an
 
 ## Supported languages
 
-Python is available today. The full list lives in [LANGUAGES.md](LANGUAGES.md), which is generated from each driver's `driver.json`. New drivers are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Python and Rust are available today. The full list lives in [LANGUAGES.md](LANGUAGES.md), which is generated from each driver's `driver.json`. New drivers are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Layout
 
@@ -106,7 +106,7 @@ assets/               Logo and slogan
 bridge/               Rust CLI: HTTP + WebSocket server, driver supervisor
 web/w2c.js            Browser client (embedded in the bridge, served at /w2c.js)
 drivers/<language>/   One folder per driver (code, README and driver.json)
-examples/             Working examples (hello: HTML + Python)
+examples/             Working examples (hello: HTML + Python or Rust)
 scripts/              Maintenance scripts (gen_languages.py, release.py)
 tests/                End-to-end test (tests/e2e.sh)
 .github/              CI, release workflows and Dependabot
@@ -138,6 +138,25 @@ w2c.run()                   # blocks; serves calls until the bridge exits
 ```
 
 Return values must be JSON serializable (dataclasses, sets, dates and paths are converted for you). Calls run on a thread pool, so slow functions do not block each other. `print()` goes to stderr.
+
+## Rust API
+
+```rust
+use w2c::{emit, Driver, Error};
+
+Driver::new()
+    .expose("greet", |name: String| format!("Hello, {name}!"))   // returns a value
+    .expose_try("divide", divide)                                // returns a Result
+    .run();                                                      // blocks until the bridge exits
+
+emit("event", data);                                             // push an event (any thread)
+```
+
+Arguments and results go through serde, calls run on a thread pool, and panics become errors instead of crashing the driver. `println!` is off limits (stdout is the protocol), use `eprintln!`. More in [drivers/rust/README.md](drivers/rust/README.md).
+
+```sh
+w2c run --web examples/hello/web -- cargo run -q --manifest-path drivers/rust/Cargo.toml --example hello
+```
 
 ## Writing a driver in another language
 

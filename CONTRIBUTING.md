@@ -14,7 +14,7 @@ Please do not open pull requests against `main`. The maintainers merge `dev` int
 
 ## What we need most: new drivers
 
-W2C is only as useful as the languages it can talk to. Python is the first driver; we want many more (C, Go, Rust, Node.js, Java, Lua, ...).
+W2C is only as useful as the languages it can talk to. Python and Rust are the first drivers; we want many more (C, Go, Node.js, Java, Lua, ...).
 
 A driver lives in its own folder:
 
@@ -78,7 +78,7 @@ cargo build --manifest-path bridge/Cargo.toml
   -- python3 examples/hello/main.py
 ```
 
-Requirements: Rust 1.92+ and Python 3.8+ (for the Python driver and example). To work on the native window, also install the WebKitGTK development packages (see "Native window" in the README) and build with `--features webview`.
+Requirements: Rust 1.92+ and Python 3.8+ (for the Python driver and example). The Rust driver itself needs Rust 1.75+. To work on the native window, also install the WebKitGTK development packages (see "Native window" in the README) and build with `--features webview`.
 
 Before you push, run:
 
@@ -86,9 +86,13 @@ Before you push, run:
 cargo fmt --manifest-path bridge/Cargo.toml
 cargo clippy --manifest-path bridge/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path bridge/Cargo.toml
+cargo fmt --manifest-path drivers/rust/Cargo.toml
+cargo clippy --manifest-path drivers/rust/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path drivers/rust/Cargo.toml
 python3 scripts/gen_languages.py --check
 python3 -m unittest discover -s scripts -p "test_*.py"
 tests/e2e.sh        # needs Node.js 22+; uses the debug build of the bridge
+tests/e2e.sh rust   # same checks against the Rust driver
 ```
 
 and check that the example still works in a browser. The same checks run in CI on every push and pull request.
