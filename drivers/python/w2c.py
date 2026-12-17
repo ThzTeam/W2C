@@ -30,7 +30,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, Optional
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = ["expose", "emit", "run"]
 
 PROTOCOL_VERSION = 1
