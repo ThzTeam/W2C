@@ -39,6 +39,13 @@ jobs:
       - name: Python driver compiles
         run: python3 -m py_compile drivers/python/w2c.py examples/hello/main.py
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: w2c.js reconnection tests
+        run: node --test tests/reconnect.test.js
+
   rust-driver:
     name: Rust driver (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
