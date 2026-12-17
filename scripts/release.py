@@ -31,6 +31,7 @@ VERSION_SOURCES = (
     ("web/w2c.js", re.compile(r'var VERSION = "([^"]+)"')),
     ("drivers/python/w2c.py", re.compile(r'^__version__ = "([^"]+)"', re.MULTILINE)),
     ("drivers/python/pyproject.toml", re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)),
+    ("drivers/rust/Cargo.toml", re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)),
 )
 SEMVER = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 PACKAGE_EXTRAS = ("LICENSE", "README.md", "CHANGELOG.md")
