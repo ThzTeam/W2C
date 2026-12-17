@@ -1,0 +1,8 @@
+{
+  "name": "Rust",
+  "status": "experimental",
+  "requires": "Rust 1.75+ (cargo)",
+  "description": "Library crate. Expose plain Rust functions with a builder; arguments and results go through serde, calls run on a thread pool, and events can be pushed from any thread.",
+  "example": "examples/hello",
+  "command": "cargo run -q --manifest-path drivers/rust/Cargo.toml --example hello"
+}

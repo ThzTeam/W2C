@@ -1,0 +1,24 @@
+[package]
+name = "w2c-rust"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.75"
+description = "W2C (Web to Code) driver for Rust: expose Rust functions to a web UI"
+license = "MIT"
+repository = "https://github.com/ThzTeam/W2C"
+readme = "README.md"
+keywords = ["w2c", "web", "ui", "bridge"]
+categories = ["gui", "web-programming"]
+
+[lib]
+name = "w2c"
+path = "src/lib.rs"
+
+[dependencies]
+serde = "1"
+serde_json = "1"
+
+# The same hello example as the Python driver, sharing its web UI.
+[[example]]
+name = "hello"
+path = "../../examples/hello/main.rs"
