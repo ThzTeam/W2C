@@ -93,6 +93,7 @@ python3 scripts/gen_languages.py --check
 python3 -m unittest discover -s scripts -p "test_*.py"
 tests/e2e.sh        # needs Node.js 22+; uses the debug build of the bridge
 tests/e2e.sh rust   # same checks against the Rust driver
+node --test tests/reconnect.test.js   # w2c.js reconnection logic (no bridge needed)
 ```
 
 and check that the example still works in a browser. The same checks run in CI on every push and pull request.

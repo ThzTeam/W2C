@@ -108,7 +108,7 @@ web/w2c.js            Browser client (embedded in the bridge, served at /w2c.js)
 drivers/<language>/   One folder per driver (code, README and driver.json)
 examples/             Working examples (hello: HTML + Python or Rust)
 scripts/              Maintenance scripts (gen_languages.py, release.py)
-tests/                End-to-end test (tests/e2e.sh)
+tests/                End-to-end test (tests/e2e.sh) and w2c.js unit tests
 .github/              CI, release workflows and Dependabot
 LANGUAGES.md          Supported languages (generated, do not edit by hand)
 CHANGELOG.md          What changed in each version
@@ -122,9 +122,30 @@ CHANGELOG.md          What changed in each version
 | `w2c.api.name(...args)` | Same thing, as sugar: `await w2c.api.greet("Ana")`. |
 | `w2c.on(event, fn)` | Listens to an event pushed by the driver. Returns an unsubscribe function. |
 | `w2c.ready` | Promise that resolves with the list of exposed method names. |
-| `w2c.on("w2c:close", fn)` | Fires when the bridge connection drops. |
+| `w2c.state` | `"connecting"`, `"open"`, `"reconnecting"` or `"closed"`. |
+| `w2c.reconnect()` | Connects again right now (skips the wait, or revives a client that gave up). |
+| `w2c.close()` | Closes the connection on purpose; no automatic reconnection until `reconnect()`. |
+| `w2c.configure({ retries, minDelay, maxDelay })` | Tunes reconnection (see below). Returns the current settings. |
 
 Errors raised by native code reject the promise with a `W2CError` that has `.type` (for example `"ZeroDivisionError"`) and `.message`.
+
+### Reconnection
+
+If the connection to the bridge drops (a network hiccup, the computer waking from sleep, ...), `w2c.js` reconnects by itself, waiting 250 ms, 500 ms, 1 s, 2 s... up to 5 s between attempts (with a little jitter), and tries again right away when the browser comes back online or the tab becomes visible again. It gives up after 20 attempts (about 85 seconds). Tune this with `w2c.configure({ retries, minDelay, maxDelay })`; `retries: 0` turns it off.
+
+- Calls made while reconnecting **wait** for the connection, and fail with `ConnectionClosed` only if the client gives up.
+- Calls that were **in flight** when the connection dropped are rejected with `ConnectionClosed` and are **not** sent again, because the driver may already have run them. Retry them yourself if they are safe to repeat.
+- Events pushed while the page was disconnected are **not** replayed.
+- If the bridge itself restarted, the old session token is no longer valid and the client cannot reconnect: reload the page (in `--window` mode, restart `w2c run`).
+
+| Event | When |
+| --- | --- |
+| `w2c:open` | A connection was opened. |
+| `w2c:ready` | The driver is ready; the data is the list of exposed methods (fires again after a reconnect, in case they changed). |
+| `w2c:close` | An open connection was lost. The data is `{ willReconnect }`. |
+| `w2c:reconnecting` | Another attempt is scheduled. The data is `{ attempt, delay }` (milliseconds). |
+| `w2c:reconnected` | The connection is back and the driver is ready. |
+| `w2c:failed` | The client gave up. |
 
 ## Python API
 

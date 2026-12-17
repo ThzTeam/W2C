@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0
+
+```
+- `w2c.js` now reconnects automatically when the connection to the bridge drops, with an exponential delay (250 ms up to 5 s) and a limit of 20 attempts
+- Calls made while reconnecting wait for the connection; calls in flight when it dropped fail with `ConnectionClosed` and are not sent again
+- New API: `w2c.state`, `w2c.reconnect()`, `w2c.close()` and `w2c.configure({ retries, minDelay, maxDelay })`; `retries: 0` turns reconnection off
+- New events: `w2c:reconnecting`, `w2c:reconnected` and `w2c:failed`; `w2c:ready` fires again after a reconnect, and `w2c:close` now carries `{ willReconnect }`
+- `w2c.ready` is now a getter that always returns the current promise
+- The hello example shows the reconnecting state and lets you retry after the client gives up
+- Added unit tests for the reconnection logic (`tests/reconnect.test.js`), an end-to-end reconnection check, and a CI step that runs them
+```
+
 ## v0.3.0
 
 ```

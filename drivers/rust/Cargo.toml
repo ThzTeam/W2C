@@ -1,6 +1,6 @@
 [package]
 name = "w2c-rust"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.75"
 description = "W2C (Web to Code) driver for Rust: expose Rust functions to a web UI"
