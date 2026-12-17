@@ -45,6 +45,10 @@ def make_tree(root: Path, version: str = "0.1.0") -> None:
         "drivers/python/pyproject.toml": (
             f'[project]\nname = "w2c-python"\nversion = "{version}"\nrequires-python = ">=3.8"\n'
         ),
+        "drivers/rust/Cargo.toml": (
+            f'[package]\nname = "w2c-rust"\nversion = "{version}"\n\n'
+            '[dependencies]\nserde = "1"\n'
+        ),
         "LICENSE": "MIT\n",
         "README.md": "# W2C\n",
         "CHANGELOG.md": CHANGELOG,

@@ -7,6 +7,7 @@ W2C talks to native code through drivers. These are the languages available toda
 | Language | Status | Requirements | Driver | Example |
 | --- | --- | --- | --- | --- |
 | Python | experimental | Python 3.8+ | [`drivers/python`](drivers/python) | [`examples/hello`](examples/hello) |
+| Rust | experimental | Rust 1.75+ (cargo) | [`drivers/rust`](drivers/rust) | [`examples/hello`](examples/hello) |
 
 ## Python
 
@@ -20,6 +21,20 @@ Run the example from the repository root:
 
 ```sh
 w2c run --web examples/hello/web -- python3 examples/hello/main.py
+```
+
+## Rust
+
+Library crate. Expose plain Rust functions with a builder; arguments and results go through serde, calls run on a thread pool, and events can be pushed from any thread.
+
+- **Status:** experimental
+- **Requirements:** Rust 1.75+ (cargo)
+- **Docs:** [drivers/rust/README.md](drivers/rust/README.md)
+
+Run the example from the repository root:
+
+```sh
+w2c run --web examples/hello/web -- cargo run -q --manifest-path drivers/rust/Cargo.toml --example hello
 ```
 
 ## Add your language

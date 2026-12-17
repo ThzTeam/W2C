@@ -1,5 +1,6 @@
 # ---- Rust (bridge and future Rust drivers) ----
-# Cargo.lock stays tracked: the bridge is a binary.
+# Cargo.lock stays tracked for the bridge (a binary), not for the Rust driver (a library).
+/drivers/rust/Cargo.lock
 target/
 
 # ---- Python (drivers/python, examples) ----

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0
+
+```
+- New Rust driver (`drivers/rust`, crate `w2c-rust`): expose plain Rust functions with `Driver::new().expose("name", f).run()`
+- Functions return a value (`expose`) or a `Result` (`expose_try`); arguments and results go through serde, up to 8 arguments
+- Calls run on a thread pool (16 workers by default, see `Driver::workers`), and a panic becomes an error instead of crashing the driver
+- `w2c::emit` pushes events to the page from any thread
+- Errors keep their Rust type name (for example `ParseIntError`), and `Error::new` lets you choose your own error type
+- The hello example now also runs on Rust (`examples/hello/main.rs`), and its web UI no longer mentions a specific language
+- `tests/e2e.sh rust` runs the end-to-end test against the Rust driver, and CI now checks the Rust driver on Linux, macOS and Windows
+- `scripts/release.py` now checks and bumps the version of the Rust driver too
+- LANGUAGES.md, README.md and CONTRIBUTING.md now cover the Rust driver
+```
+
 ## v0.2.0
 
 ```

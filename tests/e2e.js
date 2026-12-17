@@ -1,5 +1,5 @@
 // End-to-end check: the real web/w2c.js talking to the real bridge and the
-// Python example driver. Needs Node.js 22+ (global WebSocket).
+// example driver (Python or Rust). Needs Node.js 22+ (global WebSocket).
 //
 //   node tests/e2e.js <file with the bridge's stderr>
 //
@@ -42,10 +42,10 @@ async function main() {
   assert.strictEqual(await w2c.call("add", 2, 40), 42);
   assert.strictEqual(await w2c.api.add(0.5, 0.25), 0.75);
 
-  const info = await w2c.call("system_info"); // async function on the Python side
-  assert.ok(info.python);
+  const info = await w2c.call("system_info"); // slow call: async in Python, a sleeping thread in Rust
+  assert.ok(info && typeof info === "object");
 
-  // An exception in Python becomes a rejected promise with its type and message.
+  // An error in the driver becomes a rejected promise with its type and message.
   await assert.rejects(
     () => w2c.call("divide", 1, 0),
     (err) => err.name === "W2CError" && err.type === "ZeroDivisionError"
@@ -54,14 +54,14 @@ async function main() {
   // Methods the driver did not expose are refused by the bridge itself.
   await assert.rejects(() => w2c.call("nope"), (err) => err.type === "MethodNotFound");
 
-  // Wrong arguments reach Python and come back as a TypeError.
+  // Wrong arguments reach the driver and come back as a TypeError.
   await assert.rejects(() => w2c.call("add", 1), (err) => err.type === "TypeError");
 
   // Concurrent calls keep their own results.
   const sums = await Promise.all([1, 2, 3, 4, 5].map((n) => w2c.call("add", n, n)));
   assert.deepStrictEqual(sums, [2, 4, 6, 8, 10]);
 
-  // Events pushed by Python.
+  // Events pushed by the driver.
   const tick = await new Promise((resolve) => w2c.on("tick", resolve));
   assert.match(tick.time, /^\d\d:\d\d:\d\d$/);
 
