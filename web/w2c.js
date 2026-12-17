@@ -9,12 +9,13 @@
  *     w2c.on("tick", (data) => console.log(data));
  *   </script>
  *
- * Plain JavaScript, no dependencies, no build step.
+ * If the connection to the bridge drops, the client reconnects by itself (see
+ * "Reconnection" in the README). Plain JavaScript, no dependencies, no build step.
  */
 (function (root) {
   "use strict";
 
-  var VERSION = "0.3.0";
+  var VERSION = "0.4.0";
   var TOKEN_PARAM = "w2c_token";
   var STORAGE_KEY = "w2c_token";
 
@@ -33,17 +34,37 @@
   var nextId = 1;
   var socket = null;
   var methods = [];
-  var closed = false;
+
+  // "connecting" -> "open" -> "reconnecting" -> "open" ... or "closed" for good.
+  var state = "connecting";
+  var attempt = 0; // reconnect attempts since the last successful connection
+  var timer = null;
+  var lost = false; // an open connection was lost and has not come back yet
+  var options = { retries: 20, minDelay: 250, maxDelay: 5000 };
+
+  var ready;
+  var readySettled;
   var readyResolve;
   var readyReject;
 
-  var ready = new Promise(function (resolve, reject) {
-    readyResolve = resolve;
-    readyReject = reject;
-  });
-  // Callers that await `ready` still see the rejection; this only silences
-  // the "unhandled rejection" warning when nobody is waiting yet.
-  ready.catch(function () {});
+  /** (Re)creates the `ready` promise. Calls wait on it while we reconnect. */
+  function makeReady() {
+    readySettled = false;
+    ready = new Promise(function (resolve, reject) {
+      readyResolve = function (value) {
+        readySettled = true;
+        resolve(value);
+      };
+      readyReject = function (error) {
+        readySettled = true;
+        reject(error);
+      };
+    });
+    // Callers that await `ready` still see a rejection; this only silences the
+    // "unhandled rejection" warning when nobody is waiting yet.
+    ready.catch(function () {});
+  }
+  makeReady();
 
   /** Reads the session token from the URL (once) and remembers it for reloads. */
   function readToken() {
@@ -80,10 +101,18 @@
   }
 
   function failAll(error) {
-    pending.forEach(function (p) {
+    var calls = Array.from(pending.values());
+    pending.clear();
+    calls.forEach(function (p) {
       p.reject(error);
     });
-    pending.clear();
+  }
+
+  function clearTimer() {
+    if (timer !== null) {
+      root.clearTimeout(timer);
+      timer = null;
+    }
   }
 
   function onMessage(ev) {
@@ -98,6 +127,10 @@
       methods = Array.isArray(msg.methods) ? msg.methods : [];
       readyResolve(methods.slice());
       dispatch("w2c:ready", methods.slice());
+      if (lost) {
+        lost = false;
+        dispatch("w2c:reconnected", methods.slice());
+      }
       return;
     }
     if (msg.type === "event") {
@@ -115,40 +148,87 @@
     }
   }
 
-  function onClose() {
-    closed = true;
-    var error = new W2CError("connection to the W2C bridge was closed", "ConnectionClosed");
+  /** Time to wait before reconnect attempt number `n` (1-based): exponential, capped, with jitter. */
+  function backoff(n) {
+    var base = Math.min(options.maxDelay, options.minDelay * Math.pow(2, n - 1));
+    return Math.round(base * (0.8 + 0.4 * Math.random()));
+  }
+
+  /** Gives up for good: pending and future calls fail. */
+  function finish(error, gaveUp) {
+    clearTimer();
+    var wasClosed = state === "closed";
+    state = "closed";
+    if (readySettled) makeReady();
     readyReject(error);
-    failAll(error);
-    dispatch("w2c:close", null);
+    if (!wasClosed) dispatch("w2c:close", { willReconnect: false });
+    if (gaveUp) dispatch("w2c:failed", error);
+  }
+
+  /** The socket closed (or never managed to open). */
+  function onDrop(opened) {
+    socket = null;
+    if (opened) {
+      lost = true;
+      // The driver may have run these calls already, so they are not retried.
+      failAll(new W2CError("connection to the W2C bridge was lost", "ConnectionClosed"));
+    }
+
+    if (attempt >= options.retries) {
+      finish(
+        new W2CError("connection to the W2C bridge was closed", "ConnectionClosed"),
+        options.retries > 0
+      );
+      return;
+    }
+
+    attempt += 1;
+    var delay = backoff(attempt);
+    state = "reconnecting";
+    if (readySettled) makeReady(); // calls made from now on wait for the connection
+    if (opened) dispatch("w2c:close", { willReconnect: true });
+    dispatch("w2c:reconnecting", { attempt: attempt, delay: delay });
+    timer = root.setTimeout(function () {
+      timer = null;
+      connect();
+    }, delay);
   }
 
   function connect() {
     var token = readToken();
     if (!token) {
-      readyReject(
-        new W2CError("missing session token: open this page through `w2c run`", "AuthError")
-      );
+      finish(new W2CError("missing session token: open this page through `w2c run`", "AuthError"), false);
       return;
     }
+    var opened = false;
     var scheme = root.location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(scheme + "//" + root.location.host + "/ws?token=" + encodeURIComponent(token));
-    socket.onopen = function () {
+    var ws = new WebSocket(scheme + "//" + root.location.host + "/ws?token=" + encodeURIComponent(token));
+    socket = ws;
+    ws.onopen = function () {
+      if (socket !== ws) return;
+      opened = true;
+      attempt = 0;
+      state = "open";
       dispatch("w2c:open", null);
     };
-    socket.onmessage = onMessage;
-    socket.onclose = onClose;
+    ws.onmessage = function (ev) {
+      if (socket === ws) onMessage(ev);
+    };
+    ws.onclose = function () {
+      if (socket === ws) onDrop(opened);
+    };
   }
 
   /**
    * Calls a native function exposed by the driver.
-   * Resolves with its return value, rejects with a W2CError.
+   * Resolves with its return value, rejects with a W2CError. While the client
+   * is reconnecting, the call waits for the connection.
    */
   function call(method) {
     var args = Array.prototype.slice.call(arguments, 1);
     return ready.then(function () {
       return new Promise(function (resolve, reject) {
-        if (closed || !socket || socket.readyState !== 1) {
+        if (!socket || socket.readyState !== 1) {
           reject(new W2CError("not connected to the W2C bridge", "ConnectionClosed"));
           return;
         }
@@ -173,6 +253,51 @@
     if (set) set.delete(callback);
   }
 
+  /**
+   * Connects again right now (after the client gave up, after `close()`, or to
+   * skip the wait between attempts). Returns the `ready` promise.
+   */
+  function reconnect() {
+    if (state === "open" || (socket && socket.readyState <= 1)) return ready;
+    clearTimer();
+    attempt = 0;
+    if (readySettled) makeReady();
+    state = "reconnecting";
+    connect();
+    return ready;
+  }
+
+  /** Closes the connection on purpose. The client does not reconnect until `reconnect()`. */
+  function close() {
+    clearTimer();
+    var ws = socket;
+    socket = null; // makes the socket's own close event a no-op
+    if (ws) {
+      try {
+        ws.close();
+      } catch (_) {}
+    }
+    failAll(new W2CError("the connection was closed by the page", "ConnectionClosed"));
+    finish(new W2CError("the connection was closed by the page", "ConnectionClosed"), false);
+  }
+
+  /**
+   * Tunes reconnection: `retries` (0 turns it off), `minDelay` and `maxDelay`
+   * in milliseconds. Returns the current settings.
+   */
+  function configure(settings) {
+    settings = settings || {};
+    ["retries", "minDelay", "maxDelay"].forEach(function (key) {
+      var value = settings[key];
+      if (value === undefined) return;
+      if (typeof value !== "number" || isNaN(value) || value < 0) {
+        throw new TypeError("w2c.configure: " + key + " must be a number >= 0");
+      }
+      options[key] = value;
+    });
+    return { retries: options.retries, minDelay: options.minDelay, maxDelay: options.maxDelay };
+  }
+
   /** Sugar: `await w2c.api.greet("Ana")` is the same as `w2c.call("greet", "Ana")`. */
   var api = new Proxy(
     {},
@@ -193,8 +318,16 @@
     on: on,
     off: off,
     api: api,
-    ready: ready,
+    reconnect: reconnect,
+    close: close,
+    configure: configure,
     W2CError: W2CError,
+    get ready() {
+      return ready;
+    },
+    get state() {
+      return state;
+    },
     get methods() {
       return methods.slice();
     },
@@ -202,6 +335,18 @@
 
   root.w2c = w2c;
   if (typeof module === "object" && module.exports) module.exports = w2c;
+
+  // Come back as soon as the network or the tab does, instead of waiting out the delay.
+  if (typeof root.addEventListener === "function") {
+    root.addEventListener("online", function () {
+      if (state === "reconnecting") reconnect();
+    });
+    if (root.document && typeof root.document.addEventListener === "function") {
+      root.document.addEventListener("visibilitychange", function () {
+        if (root.document.visibilityState === "visible" && state === "reconnecting") reconnect();
+      });
+    }
+  }
 
   connect();
 })(typeof window !== "undefined" ? window : globalThis);
