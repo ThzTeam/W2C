@@ -87,7 +87,7 @@
     </section>
 
     <section>
-      <h2>Live clock <small>(event pushed by the driver)</small></h2>
+      <h2>Live clock <small>(event pushed by Python)</small></h2>
       <div class="clock" id="clock">--:--:--</div>
     </section>
   </main>
@@ -109,14 +109,23 @@
       }
     }
 
-    w2c.ready.then((methods) => {
-      $("status").textContent = "connected";
-      $("status").className = "pill on";
+    function setStatus(text, kind = "") {
+      $("status").textContent = text;
+      $("status").className = `pill ${kind}`.trim();
+    }
+
+    // The client reconnects by itself; these events just keep the pill honest.
+    w2c.on("w2c:ready", (methods) => {
+      setStatus("connected", "on");
       console.log("exposed methods:", methods);
     });
-    w2c.on("w2c:close", () => {
-      $("status").textContent = "disconnected";
-      $("status").className = "pill off";
+    w2c.on("w2c:reconnecting", ({ attempt }) => setStatus(`reconnecting… (${attempt})`));
+    w2c.on("w2c:close", ({ willReconnect }) => {
+      if (!willReconnect) setStatus("disconnected (click to retry)", "off");
+    });
+    if (w2c.state === "open") setStatus("connected", "on");
+    $("status").addEventListener("click", () => {
+      if (w2c.state === "closed") w2c.reconnect();
     });
 
     $("greet-form").addEventListener("submit", (e) => {
