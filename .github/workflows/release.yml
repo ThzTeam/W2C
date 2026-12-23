@@ -27,9 +27,9 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -52,7 +52,7 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
         run: python3 scripts/release.py notes "v$VERSION" > release-notes.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: release-notes.md
@@ -103,7 +103,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             features: webview
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install musl tools
         if: matrix.musl
@@ -137,7 +137,7 @@ jobs:
             --target "$TARGET" \
             ${FEATURES:+--features "$FEATURES"}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -152,7 +152,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then bin="$bin.exe"; fi
           python3 scripts/release.py package --version "$VERSION" --label "$LABEL" --binary "$bin" --out dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: w2c-${{ matrix.label }}
           path: dist/*
@@ -165,12 +165,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Builds inside a FreeBSD virtual machine. Browser mode only: the native
       # window is not supported on FreeBSD yet.
       - name: Build in FreeBSD
-        uses: cross-platform-actions/action@v0.25.0
+        uses: cross-platform-actions/action@v1.8.0
         with:
           operating_system: freebsd
           version: "14.1"
@@ -180,7 +180,7 @@ jobs:
             . "$HOME/.cargo/env"
             cargo build --release --locked --manifest-path bridge/Cargo.toml
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -191,7 +191,7 @@ jobs:
           python3 scripts/release.py package --version "$VERSION" --label x86_64-freebsd \
             --binary bridge/target/release/w2c --out dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: w2c-x86_64-freebsd
           path: dist/*
@@ -208,19 +208,19 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: w2c-*
           path: dist
           merge-multiple: true
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: .
